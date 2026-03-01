@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # DeepSpeed Team
+from html import parser
 import sys
 
 from torch import nn
@@ -237,10 +238,16 @@ def parse_args():
                         default=0.5,
                         type=float,
                         help='weight for KL loss in SAPT ARM module')
+   
+    parser.add_argument(
+        "--lambda_opl",
+        type=float,
+        default=0.5,
+        help="Weight for Orthogonal Projection Loss. Recommended: 0.1 (ViT), 0.5 (LLM/TRACE).",
+    )
     parser = deepspeed.add_config_arguments(parser)
     args = parser.parse_args()
-
-
+   
     return args
 
 def main():
@@ -346,7 +353,20 @@ def main():
                 param.requires_grad = True
             elif name.find("lora_") != -1:
                 param.requires_grad = False
-    
+
+    if args.CL_method == "Simo_LoRA":
+        from utils.my_peft import get_peft_model, PromptTuningInit, PromptTuningConfig, LoraConfig, TaskType
+        
+        peft_config = LoraConfig(
+            task_type=TaskType.CAUSAL_LM, r=8, lora_alpha=32, lora_dropout=0.1
+        )
+        model = get_peft_model(model, peft_config, depth=args.lora_depth)
+        for name, param in model.named_parameters():
+            if name.find("loranew_") != -1:
+                param.requires_grad = True
+            elif name.find("lora_") != -1:
+                param.requires_grad = False
+
     if args.CL_method == "OGD":
         from utils.my_peft import get_peft_model, PromptTuningInit, PromptTuningConfig, LoraConfig, TaskType
         # from utils.my_peft import get_peft_model, LoraConfig, TaskType
